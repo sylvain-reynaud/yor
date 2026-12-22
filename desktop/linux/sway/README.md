@@ -4,7 +4,7 @@ Places Yor's floating windows on Sway. Wayland lets no program place its own win
 
 | Window | What it does |
 |---|---|
-| Picture in Picture | Floats in the top right corner, on every workspace, and gives the keyboard back to the window it came from |
+| Picture in Picture | Floats in the bottom right corner, 480 px on its longest side, on every workspace, and gives the keyboard back to the window it came from |
 | Little Window's card | Floats in the top right corner at its own size |
 | Little Window with a page | Grows to CraCore's `DesktopLittle.defaultSize`, or what the screen has room for |
 

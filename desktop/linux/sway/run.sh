@@ -37,10 +37,14 @@ built() { [ -x "$COMPANION" ] && [ -z "$(find "$HERE/src" "$HERE/Cargo.toml" "$H
 
 [ "$(uname -m)" = x86_64 ] || die "Yor is for x86-64 only"
 [ -x "$BROWSER" ] || fetch
-built || cargo build --release --locked --manifest-path "$HERE/Cargo.toml"
+if ! built; then
+  cargo build --release --locked --manifest-path "$HERE/Cargo.toml"
+  pkill -u "$UID" -xf "$COMPANION" || true
+fi
 
 # One companion for each Sway, until that Sway ends: Yor restarts by itself after an update.
 if [ -n "${SWAYSOCK:-}" ]; then
-  setsid flock -n -o "${XDG_RUNTIME_DIR:?}/yor-sway-$(basename "$SWAYSOCK").lock" "$COMPANION" &
+  setsid flock -w 2 -o "${XDG_RUNTIME_DIR:?}/yor-sway-$(basename "$SWAYSOCK").lock" "$COMPANION" &
 fi
-exec "$BROWSER" "$@"
+# Chromium names its windows after CHROME_DESKTOP, which a terminal inside another Chromium program hands down.
+exec env -u CHROME_DESKTOP "$BROWSER" "$@"

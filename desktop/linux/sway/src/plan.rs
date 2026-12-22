@@ -9,6 +9,8 @@ const LITTLE_SIZE: (i32, i32) = (1400, 900);
 const EMPTY_PAGE: &str = "about:blank";
 const LITTLE_MARGIN: i32 = 20;
 const PICTURE_MARGIN: i32 = 10;
+/// A picture's longest side.
+const PICTURE_SIDE: i32 = 480;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
@@ -85,13 +87,35 @@ fn kind_of(state: &State, window: &Window) -> Option<Kind> {
     }
 }
 
-/// In the top right corner, no larger than its screen.
-fn place(id: i64, area: Area, size: (i32, i32), margin: i32) -> Action {
+#[derive(Clone, Copy)]
+enum Corner {
+    TopRight,
+    BottomRight,
+}
+
+/// The video's proportions, no larger than what it asked for.
+fn picture_size((width, height): (i32, i32)) -> (i32, i32) {
+    let longest = width.max(height);
+    if longest <= PICTURE_SIDE {
+        (width, height)
+    } else {
+        (
+            width * PICTURE_SIDE / longest,
+            height * PICTURE_SIDE / longest,
+        )
+    }
+}
+
+/// In that corner, no larger than its screen.
+fn place(id: i64, area: Area, corner: Corner, size: (i32, i32), margin: i32) -> Action {
     let width = size.0.min(area.width - 2 * margin);
     let height = size.1.min(area.height - 2 * margin);
     let at = Area {
         x: area.x + area.width - width - margin,
-        y: area.y + margin,
+        y: match corner {
+            Corner::TopRight => area.y + margin,
+            Corner::BottomRight => area.y + area.height - height - margin,
+        },
         width,
         height,
     };
@@ -131,7 +155,7 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
             match kind {
                 Some(Kind::Card) => vec![
                     Action::Run(format!("[con_id={id}] floating enable, border none")),
-                    place(id, area, window.natural, LITTLE_MARGIN),
+                    place(id, area, Corner::TopRight, window.natural, LITTLE_MARGIN),
                 ],
                 Some(Kind::Picture) => {
                     state.unsettled.insert(id);
@@ -139,7 +163,13 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
                         Action::Run(format!(
                             "[con_id={id}] floating enable, border none, sticky enable"
                         )),
-                        place(id, area, window.natural, PICTURE_MARGIN),
+                        place(
+                            id,
+                            area,
+                            Corner::BottomRight,
+                            picture_size(window.natural),
+                            PICTURE_MARGIN,
+                        ),
                     ]
                 }
                 Some(Kind::Main | Kind::Little) | None => vec![],
@@ -159,7 +189,13 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
                 && !window.title.starts_with(EMPTY_PAGE) =>
         {
             state.kinds.insert(id, Kind::Little);
-            vec![place(id, area, LITTLE_SIZE, LITTLE_MARGIN)]
+            vec![place(
+                id,
+                area,
+                Corner::TopRight,
+                LITTLE_SIZE,
+                LITTLE_MARGIN,
+            )]
         }
         Change::Title => vec![],
         Change::Close => {
@@ -298,11 +334,18 @@ mod tests {
             all[2],
             [
                 "[con_id=3] floating enable, border none, sticky enable",
-                "[con_id=3] resize set width 722 px height 406 px, move absolute position 2788 px 40 px"
+                "[con_id=3] resize set width 480 px height 269 px, move absolute position 3030 px 721 px"
             ]
         );
         assert_eq!(all[3], ["[con_id=1] focus"]);
         assert!(all[4].is_empty());
+    }
+
+    #[test]
+    fn a_picture_keeps_its_proportions_and_never_grows() {
+        assert_eq!(picture_size((1041, 585)), (480, 269));
+        assert_eq!(picture_size((585, 1041)), (269, 480));
+        assert_eq!(picture_size((320, 180)), (320, 180));
     }
 
     #[test]
