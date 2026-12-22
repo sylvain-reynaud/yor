@@ -38,8 +38,14 @@ built() { [ -x "$COMPANION" ] && [ -z "$(find "$HERE/src" "$HERE/Cargo.toml" "$H
 [ "$(uname -m)" = x86_64 ] || die "Yor is for x86-64 only"
 [ -x "$BROWSER" ] || fetch
 if ! built; then
-  cargo build --release --locked --manifest-path "$HERE/Cargo.toml"
-  pkill -u "$UID" -xf "$COMPANION" || true
+  # A menu's PATH may not have rustup's folder.
+  cargo="$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"
+  if [ -x "$cargo" ]; then
+    "$cargo" build --release --locked --manifest-path "$HERE/Cargo.toml"
+    pkill -u "$UID" -xf "$COMPANION" || true
+  else
+    [ -x "$COMPANION" ] || die "Rust is needed to build the companion: no cargo"
+  fi
 fi
 
 # One companion for each Sway, until that Sway ends: Yor restarts by itself after an update.

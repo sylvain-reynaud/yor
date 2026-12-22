@@ -20,6 +20,17 @@ The first run downloads Yor (220 MB), checks its SHA-256, unpacks it in `~/.loca
 runs no installer and needs no root. The companion stops with Sway. To remove both: delete that folder, and
 `~/.config/cra` and `~/.local/share/Cra` for your data.
 
+## In the application menu
+
+After a first `./run.sh`:
+
+    ./menu.sh install
+
+It writes `~/.local/share/applications/cra.desktop` and Yor's icons, for this user only. The entry starts `run.sh` from this
+folder, so run it again if the folder moves. It leaves the default browser as it is, and any file there it didn't write.
+`./menu.sh uninstall` removes them: run it before deleting `~/.local/share/yor-sway`, which lists the icons. With no `cargo`,
+`run.sh` starts the companion already built.
+
 ## Not there yet
 
 - A Little Window opened by a link from another program stays tiled: Sway sees nothing that tells it from the main window.
