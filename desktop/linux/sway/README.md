@@ -12,12 +12,13 @@ Other programs' windows and Yor's main window are left alone.
 
 ## Run it
 
-    cargo build --release
-    ./target/release/yor-sway
+On Manjaro or Arch, with Rust, `curl` and `zstd`:
 
-To start it with Sway, in `~/.config/sway/config`:
+    ./run.sh
 
-    exec /path/to/yor-sway
+The first run downloads Yor (220 MB), checks its SHA-256, unpacks it in `~/.local/share/yor-sway` and builds the companion. It
+runs no installer and needs no root. The companion stops with Sway. To remove both: delete that folder, and
+`~/.config/cra` and `~/.local/share/Cra` for your data.
 
 ## Not there yet
 
@@ -25,3 +26,10 @@ To start it with Sway, in `~/.config/sway/config`:
 - No shortcut opens an empty Little Window from another program.
 
 `src/plan.rs` decides, without I/O, and has the tests (`cargo test`). `src/main.rs` talks to Sway.
+
+## Before using it every day
+
+- Yor's release has no Google API key: Safe Browsing's lists don't download, so known phishing pages open without a warning.
+- Yor builds Chromium without control-flow integrity (`is_cfi = false`), which Chrome has.
+- Yor updates itself. The engine is compiled on its author's computer. Settings ▸ System ▸ About ▸ Updates ▸ *Only tell me* leaves
+  each update to you.
