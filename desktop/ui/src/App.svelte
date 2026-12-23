@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { popupButton } from "./extensionPopup";
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
@@ -423,7 +424,7 @@
         { do: "paneArea", x: r.width, y: r.height },
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height, corner: round },
         // The button's place in the address field, drawn or not.
-        { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28]] : [] },
+        { do: "sites", at: popupButton(shell?.little ? rects("[data-sites]")[0] : inBar ?? (beside && !reveal ? [right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28] : undefined)) },
         { do: "drag", at: rects(over && stripFree && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
