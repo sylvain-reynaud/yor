@@ -1364,6 +1364,7 @@ void Little() {
   const auto link = [&](const char* how, int held) {
     return Send("{\"do\":\"linkOpens\",\"id\":\"" + page + "\",\"url\":\"https://example.com/next\",\"title\":\"" + how + "\",\"n\":" + std::to_string(held) + ",\"y\":0.05,\"on\":false}");
   };
+  Expect(Send("{\"do\":\"linkOpens\",\"id\":\"" + page + "\",\"url\":\"cra-boost:little-window\",\"title\":\"link\",\"n\":0,\"y\":0.05}") && !Has("This Boost Link Doesn’t Work"), "a page's own link asks for none");
   orders.clear();
   Expect(link("behind", kCtrl) && Ordered("\"do\":\"navigate\"") && !Ordered("newWindow"), "a Ctrl-click loads in it");
   orders.clear();
