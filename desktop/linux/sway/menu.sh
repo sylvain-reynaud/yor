@@ -1,6 +1,6 @@
 #!/bin/bash
 # menu.sh install|uninstall: Yor in this user's application menu, no root. The entry starts run.sh from this folder, under the
-# name Yor gives itself to the desktop (cra.desktop). The default browser stays as it is.
+# name Yor gives itself to the desktop (cra.desktop). It sets no default program.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -9,7 +9,7 @@ RELEASE="$DATA/yor-sway/cra/linux"
 ENTRY="$DATA/applications/cra.desktop"
 ICONS="$DATA/yor-sway/menu-icons"
 MARK="X-Yor-Sway=true"
-# A browser's types and Yor's own, no file's: a type listed here can become Yor's when the user has no default for it.
+# Web pages, links and Yor's own, no PDF or image: a type listed here can become Yor's when the user has no default for it.
 TYPES="MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/cra-boost;x-scheme-handler/ext+container;"
 
 die() { echo "yor-sway: $*" >&2; exit 1; }

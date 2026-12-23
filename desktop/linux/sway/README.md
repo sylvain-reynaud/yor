@@ -27,8 +27,9 @@ After a first `./run.sh`:
     ./menu.sh install
 
 It writes `~/.local/share/applications/cra.desktop` and Yor's icons, for this user only. The entry starts `run.sh` from this
-folder, so run it again if the folder moves. Yor is offered as a browser, for web pages and links; a type with no default
-program can become Yor's. It changes no default, and leaves any file there it didn't write.
+folder, so run it again if the folder moves. Yor is offered as a browser, for web pages and links. It sets no default, but a
+type you never chose a default for can go to Yor, even if another browser opened it until now. In a folder whose path has a
+space or a special character, Yor can't make itself the default browser. It leaves any file there it didn't write.
 `./menu.sh uninstall` removes them: run it before deleting `~/.local/share/yor-sway`, which lists the icons. With no `cargo`,
 or when the build fails, `run.sh` starts the companion already built.
 
@@ -37,7 +38,8 @@ or when the build fails, `run.sh` starts the companion already built.
 - A Little Window opened by a link from another program stays tiled: Sway sees nothing that tells it from the main window.
 - No shortcut opens an empty Little Window from another program.
 
-`src/plan.rs` decides, without I/O, and has the tests (`cargo test`). `src/main.rs` talks to Sway.
+`src/plan.rs` decides, without I/O, and has the tests (`cargo test`). `src/main.rs` talks to Sway. `python3 test_menu.py` tests
+`menu.sh`.
 
 ## Before using it every day
 
