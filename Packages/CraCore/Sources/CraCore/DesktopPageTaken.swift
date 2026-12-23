@@ -5,6 +5,18 @@ import Foundation
 public struct DesktopPageTaken: Equatable, Sendable {
     private var notices = ExclusiveAccessNotices()
     private var escape = KeyboardLockEscape()
+    /// The page's own answers since Chrome's last notice: whether one said it has the screen, and how many before it said not.
+    private var seen = false
+    private var unseen = 0
+
+    /// What a page says of itself: true while it has the screen, one of its frames too.
+    public static let hasScreenExpression = "!!document.fullscreenElement"
+    /// How often it is asked, in seconds.
+    public static let askEvery: TimeInterval = 0.2
+    /// The answers a page that never said it has the screen is given: Chrome's notice comes before the page knows.
+    public static let unseenAnswers = 10
+    /// How many times `askEvery` a page too busy to answer is waited for before it is asked anew.
+    public static let turnsWaited = 10
 
     public init() {}
 
@@ -16,8 +28,23 @@ public struct DesktopPageTaken: Equatable, Sendable {
     public mutating func takes(_ type: Int, force: Bool, windowWasFull: Bool, little: Bool) -> String? {
         let notice = ExclusiveAccessNotice(rawValue: type) ?? .none
         if notice != .keyboardLock { escape.reset() }
+        (seen, unseen) = (false, 0)
         guard let toast = notices.update(notice, force: force, inLittleWindow: little), !(windowWasFull && toast == .exitFullscreen) else { return nil }
         return toast.text.replacingOccurrences(of: "⎋", with: L10n.tr("Esc")).replacingOccurrences(of: "'esc'", with: L10n.tr("Esc"))
+    }
+
+    /// The page's answer to `hasScreenExpression`. True: it let go. In a window that was full screen already, Chrome's notice is
+    /// then the window's, which names no page.
+    public mutating func answers(hasScreen has: Bool) -> Bool {
+        guard hasScreen else { return false }
+        if has {
+            seen = true
+            return false
+        }
+        unseen += 1
+        guard seen || unseen >= Self.unseenAnswers else { return false }
+        self = DesktopPageTaken()
+        return true
     }
 
     /// Esc pressed at `time`. Only a page that holds the keyboard has it counted: Chromium leaves any other's full screen itself.

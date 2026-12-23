@@ -111,3 +111,4 @@ Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, a
 Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
 desktop/shell/Shell+Member.swift	My Cra Card.png	a file’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopPageTaken.swift	!!document.fullscreenElement	a script for the page

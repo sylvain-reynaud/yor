@@ -44,6 +44,20 @@ test("taken_test", async () => {
   await until("Esc leaves", async () => !(await full(film)));
   await until("the interface is back", () => ui.eval(`!document.querySelector(".window.full")`));
 
+  // The window full screen first: the page lets go, and the window keeps it.
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
+  await until("the window has the screen", () => ui.eval(`innerWidth === screen.width && innerHeight === screen.height`));
+  await sleep(500);
+  await real(`click ${await at(60, 60)}`);
+  await until("the page takes it", async () => (await full(film)) && ui.eval(`!!document.querySelector(".window.full")`));
+  await film.eval("document.exitFullscreen()");
+  await until("the page lets go", async () => !(await full(film)));
+  await until("the interface is back in the full window", () => ui.eval(`!document.querySelector(".window.full")`));
+  picture("window-full");
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
+  await until("the window leaves too", () => ui.eval(`innerHeight < screen.height`));
+  await sleep(500);
+
   const keys = await open("/keys");
   await real(`click ${await at(60, 60)}`);
   await until("a page has the screen", () => full(keys));
