@@ -10,7 +10,7 @@ ENTRY="$DATA/applications/cra.desktop"
 ICONS="$DATA/yor-sway/menu-icons"
 MARK="X-Yor-Sway=true"
 # Web pages, links and Yor's own, no PDF or image: a type listed here can become Yor's when the user has no default for it.
-# about and unknown are what xdg-settings asks of a default browser: it adds a missing one in the wrong group of the entry.
+# xdg-settings requires about and unknown of a default browser.
 TYPES="MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/about;x-scheme-handler/unknown;x-scheme-handler/cra-boost;x-scheme-handler/ext+container;"
 
 die() { echo "yor-sway: $*" >&2; exit 1; }
