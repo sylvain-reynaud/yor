@@ -87,8 +87,8 @@ extension Shell {
             let now = CGRect(x: x, y: y, width: width, height: height), before = frame
             frame = now
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
-            // Only a size the person gave it is kept, not the one it was made with.
-            if !little.isCard, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
+            // Only a size the person gave it is kept, not the one it was made with, nor one Sway's companion gave it.
+            if !little.isCard, !Shared.onSway, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
         case .activateWindow: self.little?.became(key: true, at: Date())
         case .pointerAway:
             self.little?.became(key: false, at: Date())
@@ -372,6 +372,15 @@ extension Shared {
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
+    /// Whether desktop/linux/sway's companion places the windows.
+    fileprivate static var onSway: Bool {
+        #if os(Linux)
+        DesktopLittle.swayCompanionLock(environment: ProcessInfo.processInfo.environment).map { FileManager.default.fileExists(atPath: $0) } == true
+        #else
+        false
+        #endif
+    }
+
     /// The folder a profile's pages load in; nil: Default's.
     func folder(ofProfile id: UUID?) -> String? { store.profilePath(profile: id).map { URL(fileURLWithPath: $0).lastPathComponent } }
 
@@ -386,7 +395,7 @@ extension Shared {
         let little = DesktopLittle(space: space.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }, card: url == nil,
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)
-        let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count)
+        let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count, onSway: Self.onSway)
         littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder(ofProfile: profile)) }, place: place, profile: profile)
         ask(for: id, in: source.window)
         watchLittles()

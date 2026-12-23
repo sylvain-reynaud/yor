@@ -6,9 +6,10 @@ Places Yor's floating windows on Sway. Wayland lets no program place its own win
 |---|---|
 | Picture in Picture | Floats in the bottom right corner, 480 px on its longest side, on every workspace, and gives the keyboard back to the window it came from |
 | Little Window's card | Floats in the top right corner at its own size |
-| Little Window with a page | Grows to CraCore's `DesktopLittle.defaultSize`, or what the screen has room for |
+| Little Window with a page | Floats in the top right corner at CraCore's `DesktopLittle.defaultSize`, or what the screen has room for: the card grows to it, and a link from another program opens at it |
 
-Other programs' windows and Yor's main window are left alone.
+Other programs' windows and Yor's main window are left alone. `src/plan.rs` decides, without I/O, and has the tests (`cargo test`). `src/main.rs` talks to Sway.
+`python3 test_menu.py` tests `menu.sh`. `./test.sh` tries the browser you run in a Sway of its own, without a screen and apart from your session and your data.
 
 ## Run it
 
@@ -33,17 +34,27 @@ space or a special character, Yor can't make itself the default browser. It leav
 `./menu.sh uninstall` removes them: run it before deleting `~/.local/share/yor-sway`, which lists the icons. With no `cargo`,
 or when the build fails, `run.sh` starts the companion already built.
 
-## Not there yet
+## A shortcut for the Little Window
 
-- A Little Window opened by a link from another program stays tiled: Sway sees nothing that tells it from the main window.
-- No shortcut opens an empty Little Window from another program.
+In Sway's config, with your own key and path:
 
-`src/plan.rs` decides, without I/O, and has the tests (`cargo test`). `src/main.rs` talks to Sway. `python3 test_menu.py` tests
-`menu.sh`.
+    bindsym $mod+n exec /path/to/desktop/linux/sway/run.sh --little-window
+
+It opens an empty Little Window from any program, and starts Yor if it isn't running. Ctrl+Alt+N in Yor's main window still works.
+
+## Build it from these sources
+
+    ./run.sh --build
+
+The Little Window's shortcut and links from other programs need a Yor with these sources. This makes one in
+`~/.local/share/yor-sway/local`, with podman or docker, and reuses the release's compiled engine. `./run.sh` then starts that one.
+Quit Yor first if it is running.
+
+A Yor you built does not update itself: pull and run `--build` again. To go back to the release, delete the `local` folder.
 
 ## Before using it every day
 
 - Yor's release has no Google API key: Safe Browsing's lists don't download, so known phishing pages open without a warning.
 - Yor builds Chromium without control-flow integrity (`is_cfi = false`), which Chrome has.
-- Yor updates itself. The engine is compiled on its author's computer. Settings ▸ System ▸ About ▸ Updates ▸ *Only tell me* leaves
+- The release updates itself. The engine is compiled on its author's computer. Settings ▸ System ▸ About ▸ Updates ▸ *Only tell me* leaves
   each update to you.

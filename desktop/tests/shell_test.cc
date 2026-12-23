@@ -1364,6 +1364,7 @@ void Little() {
   const auto link = [&](const char* how, int held) {
     return Send("{\"do\":\"linkOpens\",\"id\":\"" + page + "\",\"url\":\"https://example.com/next\",\"title\":\"" + how + "\",\"n\":" + std::to_string(held) + ",\"y\":0.05,\"on\":false}");
   };
+  Expect(Send("{\"do\":\"linkOpens\",\"id\":\"" + page + "\",\"url\":\"cra-boost:little-window\",\"title\":\"link\",\"n\":0,\"y\":0.05}") && !Has("This Boost Link Doesn’t Work"), "a page's own link asks for none");
   orders.clear();
   Expect(link("behind", kCtrl) && Ordered("\"do\":\"navigate\"") && !Ordered("newWindow"), "a Ctrl-click loads in it");
   orders.clear();
@@ -1412,6 +1413,43 @@ void Little() {
   cra_shell_window_closed(window.c_str());
   Turn(first);
   Expect(!Has("example.com/outside\""), "in no list once closed");
+
+  // The address a desktop's own keys give it.
+  orders.clear();
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"Cra-Boost:little-window\"}") && Ordered("\"do\":\"newWindow\"") && !Has("\"dialog\":{"), "another program asks for an empty one, and no Boost");
+  Expect(NewWindow(false, frame) == 1 && Has("\"card\":true") && Has("\"bar\":{") && frame[2] == 490 && frame[3] == 329, "which is the card");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  char none[37] = "";
+  Expect(Open("cra-boost:little-window", nullptr, 1, none) == 0 && !Has("cra-boost:"), "the page Chromium starts with for it is no tab");
+#ifndef _WIN32
+  // Sway's companion tells one with a page by its size.
+  const auto folder = std::filesystem::temp_directory_path() / ("cra-sway-" + std::to_string(getpid()));
+  std::filesystem::create_directory(folder);
+  const char* const before = std::getenv("XDG_RUNTIME_DIR");
+  const std::string runtime = before ? before : "";
+  setenv("XDG_RUNTIME_DIR", folder.c_str(), 1);
+  setenv("SWAYSOCK", "/nowhere/sway.sock", 1);
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"https://example.com/outside\"}") && NewWindow(false, frame) == 1 && frame[2] == 1400 && frame[3] == 900, "Sway without its companion changes nothing");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  std::ofstream(folder / "yor-sway-sway.sock.lock").close();
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"https://example.com/outside\"}") && NewWindow(false, frame) == 1 && Has("\"card\":false"), "a link's window on Sway");
+  Expect(frame[0] == (1920 + 1400) / 2 - 480 && frame[1] == (1080 - 900) / 2 && frame[2] == 480 && frame[3] == 360, "asks for the smallest size");
+  Expect(Send("{\"do\":\"windowFrame\",\"x\":1100,\"y\":90,\"width\":480,\"height\":360,\"screen\":[0,0,1920,1080]}") &&
+             Send("{\"do\":\"windowFrame\",\"x\":680,\"y\":90,\"width\":900,\"height\":500,\"screen\":[0,0,1920,1080]}"), "which the companion changes");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"cra-boost:little-window\"}") && NewWindow(false, frame) == 1 && frame[2] == 490 && frame[3] == 329, "the card there keeps its own");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  unsetenv("SWAYSOCK");
+  runtime.empty() ? unsetenv("XDG_RUNTIME_DIR") : setenv("XDG_RUNTIME_DIR", runtime.c_str(), 1);
+  std::filesystem::remove_all(folder);
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"https://example.com/outside\"}") && NewWindow(false, frame) == 1 && frame[2] == 1400 && frame[3] == 900, "and that size is not kept");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+#endif
 }
 
 // Ad blocking: what the engine is told, the site's own switch, pop-ups, a page's styles and the lists' sheet.

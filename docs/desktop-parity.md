@@ -9,8 +9,8 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 | État | Lignes | Sens |
 |---|---|---|
 | fait | 153 | le code est là, de l'interface au moteur |
-| partiel | 58 | marche, mais il manque ce que dit la ligne |
-| absent | 9 | rien à l'écran |
+| partiel | 59 | marche, mais il manque ce que dit la ligne |
+| absent | 8 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
@@ -136,7 +136,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Couleur du site sur la ligne choisie | fait |  |  |  |  | `DesktopScopeLook`, `CommandBar.svelte` |
 | Raccourcis modifiables, priorité page ou Cra | fait |  |  |  |  | `DesktopKeys.swift`, `settings_test` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
-| Raccourci Little Window depuis une autre application | absent | Ctrl+Alt+N ne marche que dans Cra | oui | M | H | `GlobalHotkey.swift` → partie 15 |
+| Raccourci Little Window depuis une autre application | partiel | Linux : `cra cra-boost:little-window`, à lier à une touche du bureau, ouvre la Little Window vide ; Cra ne prend pas la touche lui-même | oui | M | H | `GlobalHotkey.swift` → partie 15, `DesktopLittle.swift` |
 | Air Traffic Control : tel site dans tel espace | fait |  |  |  |  | `Routes.svelte`, `Shell+Routes.swift` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
 | Clic sur un lien qui part dans un autre navigateur | en cours | Chrome s'est ouvert à côté | oui | S |  | `g_external_link` |

@@ -877,7 +877,7 @@ final class Shell {
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
-            if DesktopBoosts.isLink(url) { offerBoost(url) } else if ContainerLink.isLink(url) { offer(containerLink: url) } else if DesktopEasels.isLink(url) { offerEasel(url) } else { shared.openOutside(url, from: self) }
+            if DesktopLittle.isCommand(url) { shared.openLittle(nil, from: self) } else if DesktopBoosts.isLink(url) { offerBoost(url) } else if ContainerLink.isLink(url) { offer(containerLink: url) } else if DesktopEasels.isLink(url) { offerEasel(url) } else { shared.openOutside(url, from: self) }
         case .little, .pageEnded, .swipesBack, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
@@ -1146,7 +1146,8 @@ public func craShellOpen(_ window: UnsafePointer<CChar>?, _ url: UnsafePointer<C
     let url = String(cString: url), opener = opener.flatMap { UUID(uuidString: String(cString: $0)) }
     nonisolated(unsafe) let window = window
     let made: String? = MainActor.assumeIsolated {
-        url.isEmpty ? nil : Shared.enter(window, or: nil) { $0.adoptPage(url: url, opener: opener, select: select != 0).uuidString }
+        // The Little Window's address is a command, not a page.
+        url.isEmpty || DesktopLittle.isCommand(url) ? nil : Shared.enter(window, or: nil) { $0.adoptPage(url: url, opener: opener, select: select != 0).uuidString }
     }
     guard let made else { return 0 }
     made.withCString { _ = strcpy(id, $0) }

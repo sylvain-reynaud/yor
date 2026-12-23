@@ -1,7 +1,8 @@
 #!/bin/bash
-# run.sh [address]: Yor with its Sway companion, for this user only, no root. The first run fetches Yor's release and builds the
-# companion; YOR_ARCHIVE=<file> takes an archive already here instead. Data is Yor's own, in ~/.config/cra and
-# ~/.local/share/Cra.
+# run.sh [address | --little-window | --build]: Yor with its Sway companion, for this user only, no root. The first run fetches
+# Yor's release and builds the companion; YOR_ARCHIVE=<file> takes an archive already here instead. Data is Yor's own, in
+# ~/.config/cra and ~/.local/share/Cra. --little-window opens an empty Little Window. --build makes the browser from these
+# sources, which every later run starts instead of the release.
 set -euo pipefail
 
 VERSION=desktop-v0.1.0-alpha.4
@@ -10,7 +11,10 @@ URL="https://github.com/yorbrowser/yor/releases/download/$VERSION/cra-linux-x64.
 
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 HOME_OF_YOR="${XDG_DATA_HOME:-$HOME/.local/share}/yor-sway"
-BROWSER="$HOME_OF_YOR/cra/cra-browser"
+REPO="$(cd "$HERE/../../.." && pwd)"
+LOCAL="$HOME_OF_YOR/local"
+BROWSER="$LOCAL/cra-browser"
+[ -x "$BROWSER" ] || BROWSER="$HOME_OF_YOR/cra/cra-browser"
 COMPANION="$HERE/target/release/yor-sway"
 
 die() { echo "yor-sway: $*" >&2; exit 1; }
@@ -19,9 +23,9 @@ work=
 cleanup() { [ -z "$work" ] || rm -rf "$work"; }
 trap cleanup EXIT
 
-fetch() {
-  mkdir -p "$HOME_OF_YOR"
-  work="$(mktemp -d "$HOME_OF_YOR/.new.XXXXXX")"
+workplace() { mkdir -p "$HOME_OF_YOR"; work="$(mktemp -d "$HOME_OF_YOR/.new.XXXXXX")"; }
+
+download() {
   if [ -n "${YOR_ARCHIVE:-}" ]; then
     cp "$YOR_ARCHIVE" "$work/yor.tar.zst"
   else
@@ -29,8 +33,39 @@ fetch() {
   fi
   echo "$SHA256  $work/yor.tar.zst" | sha256sum -c --quiet - || die "the archive isn't the one expected: nothing was installed"
   tar --zstd -xf "$work/yor.tar.zst" -C "$work" --no-same-owner
+}
+
+fetch() {
+  workplace
+  download
   mv "$work/cra" "$HOME_OF_YOR/cra"
   cleanup
+}
+
+build_browser() {
+  local engine
+  engine="$("$REPO/scripts/desktop-engine.sh" id)"
+  has_engine() { [ "$(cat "$1/ENGINE" 2>/dev/null)" = "$engine" ]; }
+  if ! command -v podman >/dev/null; then
+    command -v docker >/dev/null || die "--build needs podman or docker"
+    PATH="$HERE/docker:$PATH"
+  fi
+  ! pgrep -u "$UID" -f "^$LOCAL/cra-browser" >/dev/null || die "quit Yor first: it runs from $LOCAL"
+  workplace
+  if ! has_engine "$HOME_OF_YOR/cra"; then
+    download
+    # menu.sh takes the menu entry and its icons from the release.
+    [ -e "$HOME_OF_YOR/cra" ] || mv "$work/cra" "$HOME_OF_YOR/cra"
+  fi
+  [ -e "$work/cra" ] || cp -a "$HOME_OF_YOR/cra" "$work/cra"
+  has_engine "$work/cra" || die "these sources need the engine $engine, and $VERSION has another: nothing was built"
+  "$REPO/scripts/desktop-ui.sh" build
+  "$REPO/scripts/assemble-desktop-linux.sh" "$work/cra"
+  # Without a version Yor never updates itself (desktop/shell/Updates.swift): an official update would replace this build.
+  rm -f "$work/cra/cra/version"
+  [ ! -e "$LOCAL" ] || mv "$LOCAL" "$work/old"
+  mv "$work/cra" "$LOCAL"
+  echo "yor-sway: built in $LOCAL. Run run.sh to use it."
 }
 
 built() { [ -x "$COMPANION" ] && [ -z "$(find "$HERE/src" "$HERE/Cargo.toml" "$HERE/Cargo.lock" -newer "$COMPANION")" ]; }
@@ -46,6 +81,12 @@ build() {
 }
 
 [ "$(uname -m)" = x86_64 ] || die "Yor is for x86-64 only"
+case "${1:-}" in
+  --build) build_browser; exit ;;
+  --little-window)
+    [ -x "$LOCAL/cra-browser" ] || die "--little-window needs a Yor made with --build"
+    set -- cra-boost:little-window ;;
+esac
 [ -x "$BROWSER" ] || fetch
 if ! built; then
   if build; then

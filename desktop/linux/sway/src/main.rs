@@ -1,10 +1,13 @@
 mod plan;
 
-use plan::{Action, Area, Change, Window, focus_command, learn, place_command, step};
+use plan::{
+    Action, Area, Change, PLACE_PAUSE, Settling, Window, focus_command, learn, place_command,
+    settle, step,
+};
+use std::collections::HashMap;
 use std::io::Write;
 use std::os::unix::net::UnixStream;
-use std::thread::sleep;
-use std::time::Duration;
+use std::thread::{JoinHandle, sleep, spawn};
 use swayipc::{Connection, Event, EventType, Fallible, Node, NodeType, WindowChange, Workspace};
 
 /// swayipc looks at I3SOCK before SWAYSOCK, which would pick the outer Sway from inside a nested one.
@@ -15,9 +18,7 @@ fn connect() -> Fallible<Connection> {
     }
 }
 
-const PLACE_TRIES: u32 = 25;
-const STEADY_CHECKS: u32 = 4;
-const PLACE_PAUSE: Duration = Duration::from_millis(20);
+const PLACE_TRIES: u32 = 75;
 
 fn change_of(change: WindowChange) -> Option<Change> {
     match change {
@@ -109,24 +110,34 @@ fn is_at(tree: &Node, id: i64, at: Area) -> bool {
         })
 }
 
-/// A client may still answer an earlier size, which Sway then gives a floating window: placed until it stays.
 fn place(sway: &mut Connection, id: i64, at: Area) -> Fallible<()> {
     let mut steady = 0;
     for _ in 0..PLACE_TRIES {
-        if is_at(&sway.get_tree()?, id, at) {
-            steady += 1;
-            if steady == STEADY_CHECKS {
-                break;
+        match settle(steady, is_at(&sway.get_tree()?, id, at)) {
+            Settling::Done => break,
+            Settling::Steady(n) => steady = n,
+            Settling::Again => {
+                steady = 0;
+                let hidden = workspace_of(sway, id)?.filter(|w| !w.visible);
+                let hidden = hidden.as_ref().map(|w| w.name.as_str());
+                run(sway, &place_command(id, at, hidden))?;
             }
-        } else {
-            steady = 0;
-            let hidden = workspace_of(sway, id)?.filter(|w| !w.visible);
-            let hidden = hidden.as_ref().map(|w| w.name.as_str());
-            run(sway, &place_command(id, at, hidden))?;
         }
         sleep(PLACE_PAUSE);
     }
     Ok(())
+}
+
+/// Beside the events. A window's places follow one another: the last one asked for wins.
+fn place_beside(before: Option<JoinHandle<()>>, id: i64, at: Area) -> JoinHandle<()> {
+    spawn(move || {
+        if let Some(before) = before {
+            let _ = before.join();
+        }
+        if let Err(error) = connect().and_then(|mut sway| place(&mut sway, id, at)) {
+            eprintln!("placing {id}: {error}");
+        }
+    })
 }
 
 fn main() -> Fallible<()> {
@@ -139,6 +150,7 @@ fn main() -> Fallible<()> {
         &open.into_iter().map(window_of).collect::<Vec<_>>(),
         focused,
     );
+    let mut placing = HashMap::new();
     for event in events {
         let Event::Window(event) = event? else {
             continue;
@@ -165,7 +177,10 @@ fn main() -> Fallible<()> {
                         run(&mut sway, &focus_command(to))?;
                     }
                 }
-                Action::Place { id, at } => place(&mut sway, id, at)?,
+                Action::Place { id, at } => {
+                    let before = placing.remove(&id);
+                    placing.insert(id, place_beside(before, id, at));
+                }
             }
         }
     }
