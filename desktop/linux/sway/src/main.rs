@@ -1,10 +1,11 @@
 mod plan;
 
-use plan::{Action, Area, Change, Window, learn, place_command, step};
+use plan::{Action, Area, Change, Window, focus_command, learn, place_command, step};
+use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::thread::sleep;
 use std::time::Duration;
-use swayipc::{Connection, Event, EventType, Fallible, Node, WindowChange};
+use swayipc::{Connection, Event, EventType, Fallible, Node, NodeType, WindowChange, Workspace};
 
 /// swayipc looks at I3SOCK before SWAYSOCK, which would pick the outer Sway from inside a nested one.
 fn connect() -> Fallible<Connection> {
@@ -38,17 +39,35 @@ fn window_of(node: &Node) -> Window {
     }
 }
 
-fn focused_area(sway: &mut Connection) -> Fallible<Option<Area>> {
-    Ok(sway
+fn area_of(workspace: &Workspace) -> Area {
+    Area {
+        x: workspace.rect.x,
+        y: workspace.rect.y,
+        width: workspace.rect.width,
+        height: workspace.rect.height,
+    }
+}
+
+fn workspace_name(tree: &Node, id: i64) -> Option<&str> {
+    if tree.node_type == NodeType::Workspace {
+        let holds = open_windows(tree).into_iter().any(|n| n.id == id);
+        return tree.name.as_deref().filter(|_| holds);
+    }
+    tree.nodes.iter().find_map(|n| workspace_name(n, id))
+}
+
+/// The one the window is in, or the focused one.
+fn workspace_of(sway: &mut Connection, id: i64) -> Fallible<Option<Workspace>> {
+    let tree = sway.get_tree()?;
+    let name = workspace_name(&tree, id);
+    let (own, others): (Vec<_>, Vec<_>) = sway
         .get_workspaces()?
         .into_iter()
-        .find(|w| w.focused)
-        .map(|w| Area {
-            x: w.rect.x,
-            y: w.rect.y,
-            width: w.rect.width,
-            height: w.rect.height,
-        }))
+        .partition(|w| Some(w.name.as_str()) == name);
+    Ok(own
+        .into_iter()
+        .next()
+        .or_else(|| others.into_iter().find(|w| w.focused)))
 }
 
 fn open_windows(node: &Node) -> Vec<&Node> {
@@ -69,9 +88,16 @@ fn run(sway: &mut Connection, command: &str) -> Fallible<()> {
         .into_iter()
         .filter_map(Result::err)
     {
-        eprintln!("{command}: {error}");
+        // The terminal it was started from may be closed.
+        let _ = writeln!(std::io::stderr(), "{command}: {error}");
     }
     Ok(())
+}
+
+fn has_focus(tree: &Node, id: i64) -> bool {
+    open_windows(tree)
+        .into_iter()
+        .any(|n| n.id == id && n.focused)
 }
 
 fn is_at(tree: &Node, id: i64, at: Area) -> bool {
@@ -94,7 +120,9 @@ fn place(sway: &mut Connection, id: i64, at: Area) -> Fallible<()> {
             }
         } else {
             steady = 0;
-            run(sway, &place_command(id, at))?;
+            let hidden = workspace_of(sway, id)?.filter(|w| !w.visible);
+            let hidden = hidden.as_ref().map(|w| w.name.as_str());
+            run(sway, &place_command(id, at, hidden))?;
         }
         sleep(PLACE_PAUSE);
     }
@@ -118,14 +146,25 @@ fn main() -> Fallible<()> {
         let Some(change) = change_of(event.change) else {
             continue;
         };
-        let Some(area) = focused_area(&mut sway)? else {
+        let Some(workspace) = workspace_of(&mut sway, event.container.id)? else {
             continue;
         };
-        let (next, actions) = step(state, change, &window_of(&event.container), area);
+        let (next, actions) = step(
+            state,
+            change,
+            &window_of(&event.container),
+            area_of(&workspace),
+        );
         state = next;
         for action in actions {
             match action {
                 Action::Run(command) => run(&mut sway, &command)?,
+                Action::GiveBack { from, to } => {
+                    let shown = workspace_of(&mut sway, to)?.is_some_and(|w| w.visible);
+                    if shown && has_focus(&sway.get_tree()?, from) {
+                        run(&mut sway, &focus_command(to))?;
+                    }
+                }
                 Action::Place { id, at } => place(&mut sway, id, at)?,
             }
         }

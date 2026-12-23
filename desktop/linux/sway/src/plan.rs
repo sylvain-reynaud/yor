@@ -23,19 +23,40 @@ pub struct Area {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
     Run(String),
-    Place { id: i64, at: Area },
+    /// Focuses `to`, if `from` has the focus and a screen shows `to`.
+    GiveBack {
+        from: i64,
+        to: i64,
+    },
+    Place {
+        id: i64,
+        at: Area,
+    },
 }
 
-pub fn place_command(id: i64, at: Area) -> String {
+pub fn focus_command(id: i64) -> String {
+    format!("[con_id={id}] focus")
+}
+
+/// `hidden`: the window's workspace when no screen shows it. An absolute position moves a window to the workspace its screen
+/// shows, so it is sent back there.
+pub fn place_command(id: i64, at: Area, hidden: Option<&str>) -> String {
     let Area {
         x,
         y,
         width,
         height,
     } = at;
-    format!(
+    let placed = format!(
         "[con_id={id}] resize set width {width} px height {height} px, move absolute position {x} px {y} px"
-    )
+    );
+    match hidden {
+        Some(name) => {
+            let name = name.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("{placed}, move --no-auto-back-and-forth container to workspace \"{name}\"")
+        }
+        None => placed,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,8 +90,6 @@ pub struct State {
     pids: HashSet<i32>,
     kinds: HashMap<i64, Kind>,
     focused: Option<i64>,
-    /// Pictures whose first focus goes back to the window it was taken from.
-    unsettled: HashSet<i64>,
 }
 
 fn kind_of(state: &State, window: &Window) -> Option<Kind> {
@@ -85,6 +104,11 @@ fn kind_of(state: &State, window: &Window) -> Option<Kind> {
     } else {
         None
     }
+}
+
+/// Whether a Little Window shows more than its card.
+fn has_page(window: &Window) -> bool {
+    !window.title.is_empty() && !window.title.starts_with(EMPTY_PAGE)
 }
 
 #[derive(Clone, Copy)]
@@ -136,7 +160,12 @@ pub fn learn(windows: &[Window], focused: Option<i64>) -> State {
     };
     let kinds = windows
         .iter()
-        .filter_map(|w| Some((w.id, kind_of(&known, w)?)))
+        .filter_map(|w| {
+            Some(match kind_of(&known, w)? {
+                Kind::Card if has_page(w) => (w.id, Kind::Little),
+                kind => (w.id, kind),
+            })
+        })
         .collect();
     State { kinds, ..known }
 }
@@ -157,37 +186,27 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
                     Action::Run(format!("[con_id={id}] floating enable, border none")),
                     place(id, area, Corner::TopRight, window.natural, LITTLE_MARGIN),
                 ],
-                Some(Kind::Picture) => {
-                    state.unsettled.insert(id);
-                    vec![
-                        Action::Run(format!(
-                            "[con_id={id}] floating enable, border none, sticky enable"
-                        )),
-                        place(
-                            id,
-                            area,
-                            Corner::BottomRight,
-                            picture_size(window.natural),
-                            PICTURE_MARGIN,
-                        ),
-                    ]
-                }
+                Some(Kind::Picture) => [Action::Run(format!(
+                    "[con_id={id}] floating enable, border none, sticky enable"
+                ))]
+                .into_iter()
+                .chain(state.focused.map(|to| Action::GiveBack { from: id, to }))
+                .chain([place(
+                    id,
+                    area,
+                    Corner::BottomRight,
+                    picture_size(window.natural),
+                    PICTURE_MARGIN,
+                )])
+                .collect(),
                 Some(Kind::Main | Kind::Little) | None => vec![],
             }
         }
-        Change::Focus if state.unsettled.remove(&id) => state
-            .focused
-            .map(|back| Action::Run(format!("[con_id={back}] focus")))
-            .into_iter()
-            .collect(),
         Change::Focus => {
             state.focused = Some(id);
             vec![]
         }
-        Change::Title
-            if state.kinds.get(&id) == Some(&Kind::Card)
-                && !window.title.starts_with(EMPTY_PAGE) =>
-        {
+        Change::Title if state.kinds.get(&id) == Some(&Kind::Card) && has_page(window) => {
             state.kinds.insert(id, Kind::Little);
             vec![place(
                 id,
@@ -200,7 +219,6 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
         Change::Title => vec![],
         Change::Close => {
             state.kinds.remove(&id);
-            state.unsettled.remove(&id);
             if state.focused == Some(id) {
                 state.focused = None;
             }
@@ -236,7 +254,8 @@ mod tests {
             .into_iter()
             .map(|a| match a {
                 Action::Run(c) => c,
-                Action::Place { id, at } => place_command(id, at),
+                Action::GiveBack { from, to } => format!("{from} to {to}"),
+                Action::Place { id, at } => place_command(id, at, None),
             })
             .collect()
     }
@@ -321,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_follows_every_workspace_and_gives_the_focus_back_once() {
+    fn a_picture_follows_every_workspace_and_gives_the_focus_back_as_it_opens() {
         let picture = window(3, "", (722, 406));
         let all = run(&[
             (Change::New, window(1, "cra", (1572, 962))),
@@ -334,10 +353,11 @@ mod tests {
             all[2],
             [
                 "[con_id=3] floating enable, border none, sticky enable",
+                "3 to 1",
                 "[con_id=3] resize set width 480 px height 269 px, move absolute position 3030 px 721 px"
             ]
         );
-        assert_eq!(all[3], ["[con_id=1] focus"]);
+        assert!(all[3].is_empty());
         assert!(all[4].is_empty());
     }
 
@@ -354,6 +374,29 @@ mod tests {
         let state = learn(&[picture.clone(), window(1, "cra", (1572, 962))], Some(1));
         assert_eq!(state.kinds[&3], Kind::Picture);
         assert!(step(state, Change::Focus, &picture, AREA).1.is_empty());
+    }
+
+    #[test]
+    fn a_little_window_already_open_stays_where_it_is() {
+        let titled = |title: &str| Window {
+            title: title.into(),
+            ..window(2, "cra", CARD_SIZE)
+        };
+        let next = |open: &str| {
+            let state = learn(&[titled(open)], None);
+            step(state, Change::Title, &titled("Next - Cra"), AREA).1
+        };
+        assert!(next("Page - Cra").is_empty());
+        assert_eq!(next("about:blank - Cra").len(), 1);
+        assert_eq!(next("").len(), 1);
+    }
+
+    #[test]
+    fn a_window_in_a_hidden_workspace_stays_in_it() {
+        assert_eq!(
+            place_command(2, AREA, Some(r#"a "b" \c"#)),
+            r#"[con_id=2] resize set width 1600 px height 970 px, move absolute position 1920 px 30 px, move --no-auto-back-and-forth container to workspace "a \"b\" \\c""#
+        );
     }
 
     #[test]
