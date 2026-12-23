@@ -423,7 +423,7 @@
       const places: Command[] = [
         { do: "paneArea", x: r.width, y: r.height },
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height, corner: round },
-        // The button's place in the address field, drawn or not.
+        // The button an extension's popup hangs from, drawn or not: none where one could leave the window.
         { do: "sites", at: popupButton(shell?.little ? rects("[data-sites]")[0] : inBar ?? (beside && !reveal ? [right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28] : undefined)) },
         { do: "drag", at: rects(over && stripFree && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
