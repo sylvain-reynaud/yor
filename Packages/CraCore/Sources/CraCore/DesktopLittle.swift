@@ -89,6 +89,12 @@ public struct DesktopLittle: Equatable, Sendable {
 
     public mutating func downloads(_ id: UInt32, running: Bool) { download.report(id, running: running) }
 
+    /// The file desktop/linux/sway's run.sh leaves for the Sway its companion places windows on; nil: not on Sway.
+    public static func swayCompanionLock(environment: [String: String]) -> String? {
+        guard let sway = environment["SWAYSOCK"], !sway.isEmpty, let folder = environment["XDG_RUNTIME_DIR"], !folder.isEmpty else { return nil }
+        return "\(folder)/yor-sway-\(sway.split(separator: "/").last ?? "").lock"
+    }
+
     // MARK: Links
 
     /// Whether another program's link asks for an empty Little Window, as Ctrl+Alt+N does. The scheme is one the engine hands over.

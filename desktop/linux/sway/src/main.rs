@@ -4,6 +4,7 @@ use plan::{
     Action, Area, Change, PLACE_PAUSE, Settling, Window, focus_command, learn, place_command,
     settle, step,
 };
+use std::collections::HashMap;
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::thread::{JoinHandle, sleep, spawn};
@@ -127,7 +128,7 @@ fn place(sway: &mut Connection, id: i64, at: Area) -> Fallible<()> {
     Ok(())
 }
 
-/// Beside the events, one window at a time: the last place asked for wins.
+/// Beside the events. A window's places follow one another: the last one asked for wins.
 fn place_beside(before: Option<JoinHandle<()>>, id: i64, at: Area) -> JoinHandle<()> {
     spawn(move || {
         if let Some(before) = before {
@@ -149,7 +150,7 @@ fn main() -> Fallible<()> {
         &open.into_iter().map(window_of).collect::<Vec<_>>(),
         focused,
     );
-    let mut placing = None;
+    let mut placing = HashMap::new();
     for event in events {
         let Event::Window(event) = event? else {
             continue;
@@ -176,7 +177,10 @@ fn main() -> Fallible<()> {
                         run(&mut sway, &focus_command(to))?;
                     }
                 }
-                Action::Place { id, at } => placing = Some(place_beside(placing.take(), id, at)),
+                Action::Place { id, at } => {
+                    let before = placing.remove(&id);
+                    placing.insert(id, place_beside(before, id, at));
+                }
             }
         }
     }

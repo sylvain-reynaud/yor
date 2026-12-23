@@ -46,10 +46,18 @@ build_browser() {
   local engine
   engine="$("$REPO/scripts/desktop-engine.sh" id)"
   has_engine() { [ "$(cat "$1/ENGINE" 2>/dev/null)" = "$engine" ]; }
-  command -v podman >/dev/null || PATH="$HERE/docker:$PATH"
-  command -v podman >/dev/null || die "--build needs podman or docker"
+  if ! command -v podman >/dev/null; then
+    command -v docker >/dev/null || die "--build needs podman or docker"
+    PATH="$HERE/docker:$PATH"
+  fi
+  ! pgrep -u "$UID" -f "^$LOCAL/cra-browser" >/dev/null || die "quit Yor first: it runs from $LOCAL"
   workplace
-  if has_engine "$HOME_OF_YOR/cra"; then cp -a "$HOME_OF_YOR/cra" "$work/cra"; else download; fi
+  if ! has_engine "$HOME_OF_YOR/cra"; then
+    download
+    # menu.sh takes the menu entry and its icons from the release.
+    [ -e "$HOME_OF_YOR/cra" ] || mv "$work/cra" "$HOME_OF_YOR/cra"
+  fi
+  [ -e "$work/cra" ] || cp -a "$HOME_OF_YOR/cra" "$work/cra"
   has_engine "$work/cra" || die "these sources need the engine $engine, and $VERSION has another: nothing was built"
   "$REPO/scripts/desktop-ui.sh" build
   "$REPO/scripts/assemble-desktop-linux.sh" "$work/cra"
@@ -57,7 +65,7 @@ build_browser() {
   rm -f "$work/cra/cra/version"
   [ ! -e "$LOCAL" ] || mv "$LOCAL" "$work/old"
   mv "$work/cra" "$LOCAL"
-  echo "yor-sway: built in $LOCAL. Quit Yor and run this again to use it."
+  echo "yor-sway: built in $LOCAL. Run run.sh to use it."
 }
 
 built() { [ -x "$COMPANION" ] && [ -z "$(find "$HERE/src" "$HERE/Cargo.toml" "$HERE/Cargo.lock" -newer "$COMPANION")" ]; }
@@ -75,7 +83,9 @@ build() {
 [ "$(uname -m)" = x86_64 ] || die "Yor is for x86-64 only"
 case "${1:-}" in
   --build) build_browser; exit ;;
-  --little-window) set -- cra-boost:little-window ;;
+  --little-window)
+    [ -x "$LOCAL/cra-browser" ] || die "--little-window needs a Yor made with --build"
+    set -- cra-boost:little-window ;;
 esac
 [ -x "$BROWSER" ] || fetch
 if ! built; then

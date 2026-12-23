@@ -87,8 +87,8 @@ extension Shell {
             let now = CGRect(x: x, y: y, width: width, height: height), before = frame
             frame = now
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
-            // Only a size the person gave it is kept, not the one it was made with.
-            if !little.isCard, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
+            // Only a size the person gave it is kept, not the one it was made with, nor one Sway's companion gave it.
+            if !little.isCard, !Shared.onSway, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
         case .activateWindow: self.little?.became(key: true, at: Date())
         case .pointerAway:
             self.little?.became(key: false, at: Date())
@@ -372,10 +372,10 @@ extension Shared {
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
-    /// Whether Sway places the windows.
-    private static var onSway: Bool {
+    /// Whether desktop/linux/sway's companion places the windows.
+    fileprivate static var onSway: Bool {
         #if os(Linux)
-        ProcessInfo.processInfo.environment["SWAYSOCK"]?.isEmpty == false
+        DesktopLittle.swayCompanionLock(environment: ProcessInfo.processInfo.environment).map { FileManager.default.fileExists(atPath: $0) } == true
         #else
         false
         #endif

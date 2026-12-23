@@ -46,6 +46,18 @@ import CoreGraphics
         }
     }
 
+    @Test func theCompanionsLockIsNamedAfterItsSway() {
+        let on = ["SWAYSOCK": "/run/user/1000/sway-ipc.1000.42.sock", "XDG_RUNTIME_DIR": "/run/user/1000"]
+        #expect(DesktopLittle.swayCompanionLock(environment: on) == "/run/user/1000/yor-sway-sway-ipc.1000.42.sock.lock")
+        for missing in ["SWAYSOCK", "XDG_RUNTIME_DIR"] {
+            var off = on
+            off[missing] = nil
+            #expect(DesktopLittle.swayCompanionLock(environment: off) == nil)
+            off[missing] = ""
+            #expect(DesktopLittle.swayCompanionLock(environment: off) == nil)
+        }
+    }
+
     @Test func anotherProgramAsksForAnEmptyOne() {
         #expect(DesktopLittle.isCommand("cra-boost:little-window") && DesktopLittle.isCommand("Cra-Boost:Little-Window"))
         for other in ["", "cra-boost:", "cra-boost:cut", "cra-boost:little-window2", "cra-boost:little-window/", " cra-boost:little-window", "https://little-window"] {

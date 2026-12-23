@@ -17,7 +17,7 @@ outside() {
   work="${2:-$(mktemp -d)}"; mkdir -p "$work"; work="$(cd "$work" && pwd)"
   [ -z "$(ls -A "$work")" ] || { echo "$work is not empty: the test starts from nothing" >&2; exit 2; }
   echo "$browser"; echo "$work"
-  cargo build --quiet --release --locked --manifest-path "$HERE/Cargo.toml"
+  cargo build --quiet --release --locked --manifest-path "$HERE/Cargo.toml" --target-dir "$HERE/target"
   mkdir -p "$work"/home/.local/share/{Cra,yor-sway/local} "$work/site"; mkdir -m 700 "$work/run"
   echo '{"hasSeenImportPrompt": true}' > "$work/home/.local/share/Cra/settings.json"
   # Chromium's own sandbox doesn't start inside bwrap's.
