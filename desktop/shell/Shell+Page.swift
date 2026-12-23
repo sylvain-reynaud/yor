@@ -375,18 +375,37 @@ extension Shell {
 extension Shared {
     /// Asks the page whether it still has the screen, for as long as it does.
     func watchScreen(of id: UUID) {
-        guard screensWatched.insert(id).inserted else { return }
+        guard screenAsks[id] == nil else { return }
+        screenAsks[id] = (0, 0)
         Task { @MainActor [weak self] in
-            while self?.taken[id]?.hasScreen == true {
-                self?.ask(id, DesktopPageTaken.hasScreenExpression) { [weak self] says in
-                    guard let self, var taken = self.taken[id] else { return }
-                    let letGo = taken.answers(hasScreen: says == "true")
-                    if taken != self.taken[id] { self.taken[id] = letGo ? nil : taken }
-                }
-                try? await Task.sleep(for: .seconds(DesktopPageTaken.askEvery))
-            }
-            self?.screensWatched.remove(id)
+            while self?.askScreen(of: id) == true { try? await Task.sleep(for: .seconds(DesktopPageTaken.askEvery)) }
         }
+    }
+
+    /// One question at a time: a page too busy to answer would keep them all, and `asks` holds only so many. False: it let go.
+    private func askScreen(of id: UUID) -> Bool {
+        guard taken[id]?.hasScreen == true, let last = screenAsks[id] else {
+            screenAsks[id] = nil
+            return false
+        }
+        if asks[last.n] != nil, last.waited < DesktopPageTaken.turnsWaited {
+            screenAsks[id]?.waited += 1
+            return true
+        }
+        asks[last.n] = nil
+        ask(id, DesktopPageTaken.hasScreenExpression) { [weak self] says in
+            guard let self, var taken = self.taken[id] else { return }
+            let letGo = taken.answers(hasScreen: says == "true")
+            if taken != self.taken[id] { self.taken[id] = letGo ? nil : taken }
+        }
+        screenAsks[id] = (asked, 0)
+        return true
+    }
+
+    /// Several come each second while a film plays, and nearly all change nothing.
+    func answersScreen(_ command: ShellCommand) -> Bool {
+        guard command.do == .evaluated, let n = command.title.flatMap({ Int($0) }) else { return false }
+        return screenAsks.values.contains { $0.n == n }
     }
 
     /// The engine has the page no more.

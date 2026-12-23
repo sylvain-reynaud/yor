@@ -11,6 +11,7 @@ using useconds_t = double;
 #include <unistd.h>
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <cstdlib>
@@ -1053,7 +1054,14 @@ void Pages() {
   };
   Expect(took(1, R"(,"x":1)") && Has("\"full\":true"), "a page's full screen in a window that has it");
   Expect(page_says("true") && Has("\"full\":true"), "stays while the page has it");
-  Expect(page_says("false") && !Has("\"full\""), "and the interface is back once the page let go");
+  // A page too busy to answer is asked anew only after a while.
+  orders.clear();
+  Until([&] { return orders.find("document.fullscreenElement") != std::string::npos; }, "asked again");
+  orders.clear();
+  for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(1); std::chrono::steady_clock::now() < end;) Settle();
+  Expect(orders.find("document.fullscreenElement") == std::string::npos, "one question waits at a time");
+  Expect(page_says("false"), "the next is answered");
+  Until([&] { return !Has("\"full\""); }, "and the interface is back once the page let go");
   Expect(took(1, R"(,"x":1)") && Has("\"full\":true") && ended("crashed") && !Has("\"full\"") && ended(""), "or once its process ended");
 
   // Ctrl-click on Back.

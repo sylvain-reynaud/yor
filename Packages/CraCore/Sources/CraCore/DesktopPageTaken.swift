@@ -15,6 +15,8 @@ public struct DesktopPageTaken: Equatable, Sendable {
     public static let askEvery: TimeInterval = 0.2
     /// The answers a page that never said it has the screen is given: Chrome's notice comes before the page knows.
     public static let unseenAnswers = 10
+    /// How many times `askEvery` a page too busy to answer is waited for before it is asked anew.
+    public static let turnsWaited = 10
 
     public init() {}
 

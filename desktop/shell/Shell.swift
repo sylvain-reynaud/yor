@@ -1136,7 +1136,8 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
         // Before the first window too: a folder may be read as Cra starts.
         if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
         if command.do == .hiddenPage, Shared.running?.current == nil { return HiddenPage.told(command) ? 1 : 0 }
-        return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
+        let quiet = command.do == .pointer || command.do == .linkHover || Shared.running?.answersScreen(command) == true
+        return Shared.enter(window, or: 0, telling: !quiet) { $0.run(command) ? 1 : 0 }
     }
 }
 
