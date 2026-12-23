@@ -35,16 +35,24 @@ fetch() {
 
 built() { [ -x "$COMPANION" ] && [ -z "$(find "$HERE/src" "$HERE/Cargo.toml" "$HERE/Cargo.lock" -newer "$COMPANION")" ]; }
 
+build() {
+  local cargo
+  # A menu's PATH may not have rustup's folder.
+  cargo="$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"
+  [ -x "$cargo" ] || { echo "yor-sway: no cargo" >&2; return 1; }
+  "$cargo" build --release --locked --manifest-path "$HERE/Cargo.toml" --target-dir "$HERE/target" || return 1
+  # Cargo leaves the program as it was when no code changed.
+  touch -c "$COMPANION"
+}
+
 [ "$(uname -m)" = x86_64 ] || die "Yor is for x86-64 only"
 [ -x "$BROWSER" ] || fetch
 if ! built; then
-  # A menu's PATH may not have rustup's folder.
-  cargo="$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"
-  if [ -x "$cargo" ]; then
-    "$cargo" build --release --locked --manifest-path "$HERE/Cargo.toml"
+  if build; then
     pkill -u "$UID" -xf "$COMPANION" || true
   else
-    [ -x "$COMPANION" ] || die "Rust is needed to build the companion: no cargo"
+    [ -x "$COMPANION" ] || die "the companion isn't built: it needs Rust"
+    echo "yor-sway: starting the companion already built" >&2
   fi
 fi
 

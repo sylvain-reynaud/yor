@@ -18,7 +18,7 @@ On Manjaro or Arch, with Rust, `curl` and `zstd`:
 
 The first run downloads Yor (220 MB), checks its SHA-256, unpacks it in `~/.local/share/yor-sway` and builds the companion. It
 runs no installer and needs no root. The companion stops with Sway. To remove both: delete that folder, and
-`~/.config/cra` and `~/.local/share/Cra` for your data.
+`~/.config/cra`, `~/.local/share/Cra` and `~/.cache/cra` for your data.
 
 ## In the application menu
 
@@ -27,9 +27,10 @@ After a first `./run.sh`:
     ./menu.sh install
 
 It writes `~/.local/share/applications/cra.desktop` and Yor's icons, for this user only. The entry starts `run.sh` from this
-folder, so run it again if the folder moves. It leaves the default browser as it is, and any file there it didn't write.
+folder, so run it again if the folder moves. It leaves the default programs as they are, so Yor isn't offered to open files or
+links, and any file there it didn't write.
 `./menu.sh uninstall` removes them: run it before deleting `~/.local/share/yor-sway`, which lists the icons. With no `cargo`,
-`run.sh` starts the companion already built.
+or when the build fails, `run.sh` starts the companion already built.
 
 ## Not there yet
 

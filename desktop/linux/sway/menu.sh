@@ -9,6 +9,8 @@ RELEASE="$DATA/yor-sway/cra/linux"
 ENTRY="$DATA/applications/cra.desktop"
 ICONS="$DATA/yor-sway/menu-icons"
 MARK="X-Yor-Sway=true"
+# Only what no other program opens: a type listed here can become Yor's when the user has no default for it.
+TYPES="MimeType=x-scheme-handler/cra-boost;x-scheme-handler/ext+container;"
 
 die() { echo "yor-sway: $*" >&2; exit 1; }
 
@@ -28,8 +30,10 @@ install_menu() {
   # What an Exec line can't quote.
   case "$HERE" in *[\"\`\$\\%]*) die "the menu can't start a program in $HERE" ;; esac
 
-  local program="\"$HERE/run.sh\"" entry icon size to
-  entry="$(cat "$RELEASE/cra.desktop")"
+  local program="$HERE/run.sh" entry icon size to
+  # xdg-settings makes no default browser of a program in quotes.
+  case "$program" in *[!A-Za-z0-9_./+,:@=-]*) program="\"$program\"" ;; esac
+  entry="$(sed "s|^MimeType=.*|$TYPES|" "$RELEASE/cra.desktop")"
   entry="${entry//@PROGRAM@/"$program"}"
   entry="${entry/$'\n'Name=Cra$'\n'/$'\n'Name=Yor$'\n'$MARK$'\n'}"
   grep -qxF "$MARK" <<<"$entry" || die "the release's entry isn't the one expected"
@@ -51,15 +55,13 @@ install_menu() {
 }
 
 uninstall_menu() {
-  if ours_entry; then
-    rm -f "$ENTRY"
-  elif [ -e "$ENTRY" ]; then
-    echo "yor-sway: $ENTRY isn't this script's: it stays" >&2
-  fi
-  if [ -f "$ICONS" ]; then
+  if [ -e "$ENTRY" ] && ! ours_entry; then
+    echo "yor-sway: $ENTRY isn't this script's: it stays, with its icons" >&2
+  elif [ -f "$ICONS" ]; then
     while IFS= read -r to; do rm -f "$to"; done <"$ICONS"
-    rm -f "$ICONS"
   fi
+  ! ours_entry || rm -f "$ENTRY"
+  rm -f "$ICONS"
   refresh
   echo "Yor is out of the applications menu."
 }
