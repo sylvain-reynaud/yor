@@ -372,6 +372,15 @@ extension Shared {
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
+    /// Whether Sway places the windows.
+    private static var onSway: Bool {
+        #if os(Linux)
+        ProcessInfo.processInfo.environment["SWAYSOCK"]?.isEmpty == false
+        #else
+        false
+        #endif
+    }
+
     /// The folder a profile's pages load in; nil: Default's.
     func folder(ofProfile id: UUID?) -> String? { store.profilePath(profile: id).map { URL(fileURLWithPath: $0).lastPathComponent } }
 
@@ -386,7 +395,7 @@ extension Shared {
         let little = DesktopLittle(space: space.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }, card: url == nil,
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)
-        let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count)
+        let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count, onSway: Self.onSway)
         littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder(ofProfile: profile)) }, place: place, profile: profile)
         ask(for: id, in: source.window)
         watchLittles()

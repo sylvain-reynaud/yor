@@ -1,0 +1,18 @@
+#!/bin/bash
+# podman: Docker under podman's name, for the repository's scripts. PATH="$PWD/desktop/linux/sway/docker:$PATH" scripts/<name>.sh
+# CRA_CPUS=12: the CPUs a container may use.
+set -euo pipefail
+if [ "${1:-} ${2:-}" = "image exists" ]; then exec docker image inspect "${@:3}" >/dev/null 2>&1; fi
+[ "${1:-}" = run ] || exec docker "$@"
+shift
+args=(); [ -z "${CRA_CPUS:-}" ] || args+=(--cpus="$CRA_CPUS")
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --userns=keep-id) args+=(--user "$(id -u):$(id -g)") ;;
+    --security-opt) if [ "${2:-}" = label=disable ]; then shift; else args+=("$1"); fi ;;
+    --tmpfs) args+=("$1" "${2/,notmpcopyup/}"); shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+exec docker run "${args[@]}"

@@ -1,11 +1,14 @@
 //! Decides which Sway commands a window event calls for. No I/O here.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 pub const APP_ID: &str = "cra";
 const CARD_SIZE: (i32, i32) = (490, 329);
 /// CraCore's DesktopLittle.defaultSize.
 const LITTLE_SIZE: (i32, i32) = (1400, 900);
+/// CraCore's DesktopLittle.minSize: what a Little Window with a page asks for, smaller than any other browser window can be.
+const LITTLE_NATURAL: (i32, i32) = (480, 360);
 const EMPTY_PAGE: &str = "about:blank";
 const LITTLE_MARGIN: i32 = 20;
 const PICTURE_MARGIN: i32 = 10;
@@ -32,6 +35,29 @@ pub enum Action {
         id: i64,
         at: Area,
     },
+}
+
+/// Between two looks at a window being placed.
+pub const PLACE_PAUSE: Duration = Duration::from_millis(20);
+const STEADY_CHECKS: u32 = 25;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Settling {
+    /// In its place for that many looks.
+    Steady(u32),
+    Again,
+    Done,
+}
+
+/// A client may still answer an earlier size, which Sway then gives a floating window: watched until it stays.
+pub fn settle(steady: u32, in_place: bool) -> Settling {
+    if !in_place {
+        Settling::Again
+    } else if steady + 1 >= STEADY_CHECKS {
+        Settling::Done
+    } else {
+        Settling::Steady(steady + 1)
+    }
 }
 
 pub fn focus_command(id: i64) -> String {
@@ -94,10 +120,10 @@ pub struct State {
 
 fn kind_of(state: &State, window: &Window) -> Option<Kind> {
     if window.app_id == APP_ID {
-        Some(if window.natural == CARD_SIZE {
-            Kind::Card
-        } else {
-            Kind::Main
+        Some(match window.natural {
+            CARD_SIZE => Kind::Card,
+            LITTLE_NATURAL => Kind::Little,
+            _ => Kind::Main,
         })
     } else if window.app_id.is_empty() && state.pids.contains(&window.pid) {
         Some(Kind::Picture)
@@ -182,10 +208,17 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
                 state.pids.insert(window.pid);
             }
             match kind {
-                Some(Kind::Card) => vec![
-                    Action::Run(format!("[con_id={id}] floating enable, border none")),
-                    place(id, area, Corner::TopRight, window.natural, LITTLE_MARGIN),
-                ],
+                Some(kind @ (Kind::Card | Kind::Little)) => {
+                    let size = if kind == Kind::Card {
+                        CARD_SIZE
+                    } else {
+                        LITTLE_SIZE
+                    };
+                    vec![
+                        Action::Run(format!("[con_id={id}] floating enable, border none")),
+                        place(id, area, Corner::TopRight, size, LITTLE_MARGIN),
+                    ]
+                }
                 Some(Kind::Picture) => [Action::Run(format!(
                     "[con_id={id}] floating enable, border none, sticky enable"
                 ))]
@@ -199,7 +232,7 @@ pub fn step(mut state: State, change: Change, window: &Window, area: Area) -> (S
                     PICTURE_MARGIN,
                 )])
                 .collect(),
-                Some(Kind::Main | Kind::Little) | None => vec![],
+                Some(Kind::Main) | None => vec![],
             }
         }
         Change::Focus => {
@@ -317,6 +350,49 @@ mod tests {
     }
 
     #[test]
+    fn a_little_window_with_a_page_opens_in_the_top_right_corner_once() {
+        let titled = |title: &str| Window {
+            title: title.into(),
+            ..window(2, "cra", (480, 360))
+        };
+        let all = run(&[
+            (Change::New, titled("")),
+            (Change::Title, titled("Page - Cra")),
+            (Change::Title, titled("Next - Cra")),
+        ]);
+        assert_eq!(
+            all[0],
+            [
+                "[con_id=2] floating enable, border none",
+                "[con_id=2] resize set width 1400 px height 900 px, move absolute position 2100 px 50 px"
+            ]
+        );
+        assert!(all[1].is_empty());
+        assert!(all[2].is_empty());
+    }
+
+    #[test]
+    fn a_little_window_already_open_is_known() {
+        let state = learn(&[window(2, "cra", (480, 360))], None);
+        assert_eq!(state.kinds[&2], Kind::Little);
+    }
+
+    #[test]
+    fn a_size_answered_late_is_put_right() {
+        let late = Duration::from_millis(250).div_duration_f32(PLACE_PAUSE) as u32;
+        let watched = (0..late).try_fold(0, |steady, _| match settle(steady, true) {
+            Settling::Steady(n) => Some(n),
+            _ => None,
+        });
+        assert_eq!(
+            watched.map(|n| settle(n, false)),
+            Some(Settling::Again),
+            "no longer watched"
+        );
+        assert!((0..100).any(|n| settle(n, true) == Settling::Done));
+    }
+
+    #[test]
     fn a_window_never_leaves_a_small_screen() {
         let small = Area {
             x: 0,
@@ -402,6 +478,7 @@ mod tests {
     #[test]
     fn other_programs_are_left_alone() {
         let same_size = window(4, "foot", CARD_SIZE);
+        let same_little_size = window(6, "foot", (480, 360));
         let unnamed = Window {
             pid: 99,
             ..window(5, "", (722, 406))
@@ -409,6 +486,7 @@ mod tests {
         let all = run(&[
             (Change::New, window(1, "cra", (1572, 962))),
             (Change::New, same_size),
+            (Change::New, same_little_size),
             (Change::New, unnamed),
         ]);
         assert!(all.iter().all(Vec::is_empty));

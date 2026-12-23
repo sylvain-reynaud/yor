@@ -33,6 +33,26 @@ import CoreGraphics
         #expect(card.size == CGSize(width: 490, height: 329) && screen.contains(card))
     }
 
+    /// Sway tells one with a page by a size no other browser window asks for, and tells the card by its own.
+    @Test func onSwayOnlyOneWithAPageAsksForTheSmallestSize() {
+        let page = DesktopLittle(card: false, dark: true, now: now), card = DesktopLittle(card: true, dark: true, now: now)
+        for others in 0...2 {
+            let usual = page.place(size: DesktopLittle.defaultSize, screen: screen, others: others)
+            let asked = page.place(size: DesktopLittle.defaultSize, screen: screen, others: others, onSway: true)
+            #expect(asked.size == CGSize(width: 480, height: 360) && asked.size == DesktopLittle.minSize)
+            #expect(asked.maxX == usual.maxX && asked.minY == usual.minY, "in the same top right corner")
+            #expect(usual == page.place(size: DesktopLittle.defaultSize, screen: screen, others: others, onSway: false) && usual.size != asked.size)
+            #expect(card.place(size: DesktopLittle.defaultSize, screen: screen, others: others, onSway: true) == card.place(size: DesktopLittle.defaultSize, screen: screen, others: others))
+        }
+    }
+
+    @Test func anotherProgramAsksForAnEmptyOne() {
+        #expect(DesktopLittle.isCommand("cra-boost:little-window") && DesktopLittle.isCommand("Cra-Boost:Little-Window"))
+        for other in ["", "cra-boost:", "cra-boost:cut", "cra-boost:little-window2", "cra-boost:little-window/", " cra-boost:little-window", "https://little-window"] {
+            #expect(!DesktopLittle.isCommand(other))
+        }
+    }
+
     @Test func aCardGrowsOnceFromItsTopRightCorner() {
         var little = DesktopLittle(card: true, dark: true, now: now)
         let card = CGRect(x: 1400, y: 60, width: 490, height: 329)

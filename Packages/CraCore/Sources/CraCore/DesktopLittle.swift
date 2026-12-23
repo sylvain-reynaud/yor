@@ -49,10 +49,12 @@ public struct DesktopLittle: Equatable, Sendable {
     /// `size` as the Mac saves it.
     public static func saved(_ size: CGSize) -> String { "{\(Int(size.width.rounded())), \(Int(size.height.rounded()))}" }
 
-    /// Where it opens on a screen with room for `screen`, `others` of them shown.
-    public func place(size: CGSize, screen: CGRect, others: Int) -> CGRect {
+    /// Where it opens on a screen with room for `screen`, `others` of them shown. `onSway`: one with a page asks for `minSize`
+    /// from the same top right corner, less than a browser window may have: that is how desktop/linux/sway tells it, and gives it its real size.
+    public func place(size: CGSize, screen: CGRect, others: Int, onSway: Bool = false) -> CGRect {
         let up = Self.flipped(screen)
-        return Self.flipped(isCard ? LittleCard.frame(in: up) : LittleWindowPlacement.frame(size: size, screen: up, cascade: others))
+        let usual = Self.flipped(isCard ? LittleCard.frame(in: up) : LittleWindowPlacement.frame(size: size, screen: up, cascade: others))
+        return onSway && !isCard ? CGRect(origin: CGPoint(x: usual.maxX - Self.minSize.width, y: usual.minY), size: Self.minSize) : usual
     }
 
     /// A row opened a page: the whole window, its top right corner where the card's was; nil when it isn't one.
@@ -88,6 +90,9 @@ public struct DesktopLittle: Equatable, Sendable {
     public mutating func downloads(_ id: UInt32, running: Bool) { download.report(id, running: running) }
 
     // MARK: Links
+
+    /// Whether another program's link asks for an empty Little Window, as Ctrl+Alt+N does. The scheme is one the engine hands over.
+    public static func isCommand(_ url: String) -> Bool { url.lowercased() == "cra-boost:little-window" }
 
     /// The keys held at a click, as the engine tells them, as AppKit's flags: ⌘ is Ctrl.
     public static func modifiers(held: Int) -> UInt {

@@ -1412,6 +1412,27 @@ void Little() {
   cra_shell_window_closed(window.c_str());
   Turn(first);
   Expect(!Has("example.com/outside\""), "in no list once closed");
+
+  // The address a desktop's own keys give it.
+  orders.clear();
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"Cra-Boost:little-window\"}") && Ordered("\"do\":\"newWindow\"") && !Has("\"dialog\":{"), "another program asks for an empty one, and no Boost");
+  Expect(NewWindow(false, frame) == 1 && Has("\"card\":true") && Has("\"bar\":{") && frame[2] == 490 && frame[3] == 329, "which is the card");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  char none[37] = "";
+  Expect(Open("cra-boost:little-window", nullptr, 1, none) == 0 && !Has("cra-boost:"), "the page Chromium starts with for it is no tab");
+#ifndef _WIN32
+  // Sway tells one with a page by its size.
+  setenv("SWAYSOCK", "/nowhere/sway.sock", 1);
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"https://example.com/outside\"}") && NewWindow(false, frame) == 1 && Has("\"card\":false"), "a link's window on Sway");
+  Expect(frame[0] == (1920 + 1400) / 2 - 480 && frame[1] == (1080 - 900) / 2 && frame[2] == 480 && frame[3] == 360, "asks for the smallest size");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"cra-boost:little-window\"}") && NewWindow(false, frame) == 1 && frame[2] == 490 && frame[3] == 329, "the card there keeps its own");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  unsetenv("SWAYSOCK");
+#endif
 }
 
 // Ad blocking: what the engine is told, the site's own switch, pop-ups, a page's styles and the lists' sheet.
