@@ -21,6 +21,42 @@ struct DesktopPageTakenTests {
         #expect(taken.takes(2, force: false, windowWasFull: true, little: false) != nil)
     }
 
+    @Test func aPageOfAWindowThatWasFullScreenLetsGoOnceItSaysSo() {
+        var taken = DesktopPageTaken()
+        _ = taken.takes(1, force: false, windowWasFull: true, little: false)
+        // The page hears after the window that it has the screen.
+        #expect(taken.answers(hasScreen: false) == false)
+        #expect(taken.answers(hasScreen: true) == false)
+        #expect(taken.hasScreen)
+        #expect(taken.answers(hasScreen: false) == true)
+        #expect(!taken.hasScreen && taken.isNothing)
+        #expect(taken.answers(hasScreen: false) == false)
+    }
+
+    @Test func aPageThatNeverSaysItHasTheScreenLetsGoToo() {
+        var taken = DesktopPageTaken()
+        _ = taken.takes(1, force: false, windowWasFull: true, little: false)
+        for _ in 1..<DesktopPageTaken.unseenAnswers { #expect(taken.answers(hasScreen: false) == false) }
+        #expect(taken.answers(hasScreen: false) == true)
+        #expect(!taken.hasScreen)
+    }
+
+    @Test func aPageThatTakesTheScreenAgainStartsOver() {
+        var taken = DesktopPageTaken()
+        _ = taken.takes(1, force: false, windowWasFull: true, little: false)
+        #expect(taken.answers(hasScreen: true) == false)
+        _ = taken.takes(1, force: true, windowWasFull: true, little: false)
+        #expect(taken.answers(hasScreen: false) == false)
+        #expect(taken.hasScreen)
+    }
+
+    @Test func onlyAPageWithTheScreenIsAsked() {
+        var taken = DesktopPageTaken()
+        _ = taken.takes(3, force: false, windowWasFull: true, little: false)
+        for _ in 0...DesktopPageTaken.unseenAnswers { #expect(taken.answers(hasScreen: false) == false) }
+        #expect(!taken.isNothing)
+    }
+
     @Test func escTwiceLeavesAPageThatHoldsTheKeyboard() {
         var taken = DesktopPageTaken()
         #expect(taken.pressesEscape(at: 1, offerTime: 2) == nil)

@@ -80,6 +80,8 @@ final class Shared {
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
     var taken: [UUID: DesktopPageTaken] = [:]
+    /// The pages asked whether they still have the screen.
+    @ObservationIgnored var screensWatched: Set<UUID> = []
     var reader = DesktopReader()
     /// Every profile's, as Settings lists them, and those shared (Shell+Extensions.swift).
     var extensionList = DesktopExtensionList()

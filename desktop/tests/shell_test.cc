@@ -1041,6 +1041,20 @@ void Pages() {
   Expect(!Send(R"({"do":"fullscreenEscape"})") && took(4) && !Send(R"({"do":"fullscreenEscape"})") && Has("Esc again to exit fullscreen"), "with the keyboard too, Esc is the page's first");
   Expect(Send(R"({"do":"fullscreenEscape"})") && orders.find(R"("do":"exitFullscreen")") != std::string::npos && took(0) && !Has("\"full\""), "the second leaves");
   Expect(took(3) && Has("Your cursor is hidden") && !Has("\"full\"") && took(0), "the pointer's");
+  // In a window already full screen the engine doesn't say the page let go: the page is asked.
+  const auto page_says = [&](const std::string& has) {
+    orders.clear();
+    size_t at = std::string::npos;
+    Until([&] { return (at = orders.find("document.fullscreenElement")) != std::string::npos; }, "the page is asked whether it has the screen");
+    const size_t from = orders.rfind("{\"do\":\"evaluate\"", at), title = orders.find("\"title\":\"", from);
+    Expect(from != std::string::npos && title != std::string::npos, "with a number to answer to");
+    const std::string number = orders.substr(title + 9, orders.find('"', title + 9) - title - 9);
+    return Send(R"({"do":"evaluated","id":")" + source + R"(","title":")" + number + R"(","text":")" + has + "\"}");
+  };
+  Expect(took(1, R"(,"x":1)") && Has("\"full\":true"), "a page's full screen in a window that has it");
+  Expect(page_says("true") && Has("\"full\":true"), "stays while the page has it");
+  Expect(page_says("false") && !Has("\"full\""), "and the interface is back once the page let go");
+  Expect(took(1, R"(,"x":1)") && Has("\"full\":true") && ended("crashed") && !Has("\"full\"") && ended(""), "or once its process ended");
 
   // Ctrl-click on Back.
   orders.clear();

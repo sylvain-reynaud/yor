@@ -145,6 +145,7 @@ extension Shell {
         case .pageEnded:
             guard let id = command.id else { return false }
             shared.crashed[id] = CrashedPage.shows(ended: command.text ?? "") ? command.n ?? 0 : nil
+            if command.text?.isEmpty == false { shared.taken[id] = nil }
         case .pagePopups:
             guard let id = command.id, let told = command.text.flatMap({ try? JSONDecoder().decode(PopupList.self, from: Data($0.utf8)) }) else { return false }
             var list = shared.popups[id] ?? BlockedPopups()
@@ -178,6 +179,7 @@ extension Shell {
             var taken = shared.taken[id] ?? DesktopPageTaken()
             let says = taken.takes(n, force: command.on == true, windowWasFull: command.x == 1, little: little != nil)
             shared.taken[id] = taken.isNothing ? nil : taken
+            if command.x == 1, taken.hasScreen { shared.watchScreen(of: id) }
             if let says { toast(says) }
         // True: it was the press that leaves; else the page has it.
         case .fullscreenEscape:
@@ -371,6 +373,22 @@ extension Shell {
 }
 
 extension Shared {
+    /// Asks the page whether it still has the screen, for as long as it does.
+    func watchScreen(of id: UUID) {
+        guard screensWatched.insert(id).inserted else { return }
+        Task { @MainActor [weak self] in
+            while self?.taken[id]?.hasScreen == true {
+                self?.ask(id, DesktopPageTaken.hasScreenExpression) { [weak self] says in
+                    guard let self, var taken = self.taken[id] else { return }
+                    let letGo = taken.answers(hasScreen: says == "true")
+                    if taken != self.taken[id] { self.taken[id] = letGo ? nil : taken }
+                }
+                try? await Task.sleep(for: .seconds(DesktopPageTaken.askEvery))
+            }
+            self?.screensWatched.remove(id)
+        }
+    }
+
     /// The engine has the page no more.
     func pageWent(_ id: UUID) {
         popups[id] = nil
