@@ -36,10 +36,17 @@ class Menu(unittest.TestCase):
         self.run_menu("install")
         lines = self.entry.read_text().splitlines()
         types = next(line for line in lines if line.startswith("MimeType=")).removeprefix("MimeType=")
-        self.assertEqual(set(types.rstrip(";").split(";")), {
+        self.assertEqual(set(types.rstrip(";").split(";")) - {"x-scheme-handler/about", "x-scheme-handler/unknown"}, {
             "text/html", "application/xhtml+xml", "x-scheme-handler/http", "x-scheme-handler/https",
             "x-scheme-handler/cra-boost", "x-scheme-handler/ext+container"})
         self.assertIn("Name=Yor", lines)
+
+    def test_xdg_settings_has_no_type_to_add(self):
+        """It adds a missing one at the end of the file, in the last action's group, and takes the others there."""
+        self.run_menu("install")
+        types = next(line for line in self.entry.read_text().splitlines() if line.startswith("MimeType="))
+        for name in ("about", "unknown", "http", "https"):
+            self.assertIn(f"x-scheme-handler/{name};", types)
 
     def test_uninstall_removes_what_install_wrote(self):
         self.run_menu("install")
