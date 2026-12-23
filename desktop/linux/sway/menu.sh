@@ -9,8 +9,8 @@ RELEASE="$DATA/yor-sway/cra/linux"
 ENTRY="$DATA/applications/cra.desktop"
 ICONS="$DATA/yor-sway/menu-icons"
 MARK="X-Yor-Sway=true"
-# Only what no other program opens: a type listed here can become Yor's when the user has no default for it.
-TYPES="MimeType=x-scheme-handler/cra-boost;x-scheme-handler/ext+container;"
+# A browser's types and Yor's own, no file's: a type listed here can become Yor's when the user has no default for it.
+TYPES="MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/cra-boost;x-scheme-handler/ext+container;"
 
 die() { echo "yor-sway: $*" >&2; exit 1; }
 

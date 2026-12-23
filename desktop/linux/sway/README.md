@@ -27,8 +27,8 @@ After a first `./run.sh`:
     ./menu.sh install
 
 It writes `~/.local/share/applications/cra.desktop` and Yor's icons, for this user only. The entry starts `run.sh` from this
-folder, so run it again if the folder moves. It leaves the default programs as they are, so Yor isn't offered to open files or
-links, and any file there it didn't write.
+folder, so run it again if the folder moves. Yor is offered as a browser, for web pages and links; a type with no default
+program can become Yor's. It changes no default, and leaves any file there it didn't write.
 `./menu.sh uninstall` removes them: run it before deleting `~/.local/share/yor-sway`, which lists the icons. With no `cargo`,
 or when the build fails, `run.sh` starts the companion already built.
 
